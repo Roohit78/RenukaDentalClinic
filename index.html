@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Dental Clinic - Patient & Payment Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; background: #f0f4f8; }
+    .header { background: #0284c7; color: white; padding: 15px 20px; border-radius: 8px; margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+    .full-width { grid-column: span 2; }
+    input, select, button, textarea { padding: 10px; margin: 6px 0; width: 100%; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+    button { background: #0284c7; color: white; border: none; font-weight: bold; cursor: pointer; }
+    button:hover { background: #0369a1; }
+    .search-box { font-size: 16px; padding: 12px; border: 2px solid #0284c7; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { padding: 12px; border: 1px solid #e2e8f0; text-align: left; }
+    th { background: #f1f5f9; }
+    .due { background: #fee2e2; color: #991b1b; padding: 4px 8px; border-radius: 4px; font-weight: bold; }
+    .paid { background: #dcfce7; color: #166534; padding: 4px 8px; border-radius: 4px; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h2>🦷 Dental Clinic Patient Manager</h2>
+  </div>
+
+  <div class="grid">
+    <!-- SEARCH & SUMMARY CARD -->
+    <div class="card full-width">
+      <h3>🔍 Quick Patient Search</h3>
+      <input type="text" id="searchInput" class="search-box" placeholder="Type Patient Name or Phone Number to search..." oninput="handleSearch()">
+      
+      <table>
+        <thead>
+          <tr>
+            <th>Patient Name</th>
+            <th>Phone</th>
+            <th>Total Est. Cost</th>
+            <th>Total Paid</th>
+            <th>Balance Due</th>
+            <th>Medical Notes</th>
+          </tr>
+        </thead>
+        <tbody id="searchResults"></tbody>
+      </table>
+    </div>
+
+    <!-- REGISTER PATIENT -->
+    <div class="card">
+      <h3>1. Register New Patient</h3>
+      <input type="text" id="regName" placeholder="Full Name">
+      <input type="text" id="regPhone" placeholder="Phone Number">
+      <textarea id="regNotes" placeholder="Medical Notes (Allergies, Medical conditions)"></textarea>
+      <button onclick="registerPatient()">Add Patient</button>
+    </div>
+
+    <!-- NEW TREATMENT PLAN -->
+    <div class="card">
+      <h3>2. Start New Treatment</h3>
+      <label>Select Patient:</label>
+      <select id="treatmentPatientSelect"></select>
+      <input type="text" id="procName" placeholder="Procedure (e.g. Root Canal, Zirconia Crown, Braces)">
+      <input type="text" id="toothNo" placeholder="Tooth # (e.g. Tooth #46)">
+      <input type="number" id="estPrice" placeholder="Estimated Price ($)">
+      <button onclick="startTreatment()">Save Treatment Plan</button>
+    </div>
+
+    <!-- RECORD VISIT PAYMENT -->
+    <div class="card full-width">
+      <h3>3. Record Visit & Installment Payment</h3>
+      <div style="display: flex; gap: 10px;">
+        <div style="flex: 1;">
+          <label>Select Active Treatment:</label>
+          <select id="paymentTreatmentSelect"></select>
+        </div>
+        <div style="flex: 1;">
+          <label>Amount Paid Today ($):</label>
+          <input type="number" id="payAmount" placeholder="e.g. 150">
+        </div>
+        <div style="flex: 1;">
+          <label>Payment Method:</label>
+          <select id="payMethod">
+            <option value="Cash">Cash</option>
+            <option value="Card">Card</option>
+            <option value="UPI/Online">UPI / Online</option>
+          </select>
+        </div>
+      </div>
+      <textarea id="visitNotes" placeholder="Visit Notes (e.g. Visit 2: Tooth shaped and temporary dressing placed)"></textarea>
+      <button onclick="recordPayment()">Record Payment</button>
+    </div>
+  </div>
+
+  <script>
+    // Config Supabase credentials
+    const SUPABASE_URL = 'https://tdyxlujwbapjrwtpxmxj.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_CN7l41aNMaBth3nil-s99g_2jcKWVTY';
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let searchTimeout = null;
+
+    // Fast search debouncer
+    function handleSearch() {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(performSearch, 250);
+    }
+
+    async function performSearch() {
+      const query = document.getElementById('searchInput').value;
+      const { data, error } = await supabase.rpc('search_patients', { search_term: query });
+      
+      if (error) { console.error(error); return; }
+
+      const tbody = document.getElementById('searchResults');
+      tbody.innerHTML = '';
+      data.forEach(p => {
+        const tr = document.createElement('tr');
+        const badgeClass = p.total_balance_due > 0 ? 'due' : 'paid';
+        tr.innerHTML = `
+          <td><b>${p.full_name}</b></td>
+          <td>${p.phone}</td>
+          <td>$${p.total_estimated}</td>
+          <td>$${p.total_paid}</td>
+          <td><span class="${badgeClass}">$${p.total_balance_due}</span></td>
+          <td><small>${p.medical_notes || '-'}</small></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Refresh Dropdowns so user selects by Name instead of ID
+    async function refreshDropdowns() {
+      // Load Patients
+      const { data: patients } = await supabase.from('patients').select('id, full_name, phone');
+      const patSelect = document.getElementById('treatmentPatientSelect');
+      patSelect.innerHTML = '<option value="">-- Choose Patient --</option>';
+      patients?.forEach(p => {
+        patSelect.innerHTML += `<option value="${p.id}">${p.full_name} (${p.phone})</option>`;
+      });
+
+      // Load Treatments
+      const { data: treatments } = await supabase.from('treatments').select('id, procedure_name, estimated_price, patients(full_name)');
+      const paySelect = document.getElementById('paymentTreatmentSelect');
+      paySelect.innerHTML = '<option value="">-- Choose Treatment --</option>';
+      treatments?.forEach(t => {
+        paySelect.innerHTML += `<option value="${t.id}">${t.patients?.full_name} - ${t.procedure_name} ($${t.estimated_price})</option>`;
+      });
+    }
+
+    async function registerPatient() {
+      const full_name = document.getElementById('regName').value;
+      const phone = document.getElementById('regPhone').value;
+      const medical_notes = document.getElementById('regNotes').value;
+
+      if (!full_name || !phone) return alert('Name and phone are required');
+
+      const { error } = await supabase.from('patients').insert([{ full_name, phone, medical_notes }]);
+      if (error) alert(error.message);
+      else {
+        alert('Patient Registered Successfully!');
+        document.getElementById('regName').value = '';
+        document.getElementById('regPhone').value = '';
+        document.getElementById('regNotes').value = '';
+        refreshDropdowns();
+        performSearch();
+      }
+    }
+
+    async function startTreatment() {
+      const patient_id = document.getElementById('treatmentPatientSelect').value;
+      const procedure_name = document.getElementById('procName').value;
+      const tooth_number = document.getElementById('toothNo').value;
+      const estimated_price = parseFloat(document.getElementById('estPrice').value);
+
+      if (!patient_id || !procedure_name || isNaN(estimated_price)) return alert('Fill required fields');
+
+      const { error } = await supabase.from('treatments').insert([{ patient_id, procedure_name, tooth_number, estimated_price }]);
+      if (error) alert(error.message);
+      else {
+        alert('Treatment Plan Saved!');
+        document.getElementById('procName').value = '';
+        document.getElementById('toothNo').value = '';
+        document.getElementById('estPrice').value = '';
+        refreshDropdowns();
+        performSearch();
+      }
+    }
+
+    async function recordPayment() {
+      const treatment_id = document.getElementById('paymentTreatmentSelect').value;
+      const amount_paid = parseFloat(document.getElementById('payAmount').value);
+      const payment_method = document.getElementById('payMethod').value;
+      const visit_notes = document.getElementById('visitNotes').value;
+
+      if (!treatment_id || isNaN(amount_paid)) return alert('Select treatment and enter payment amount');
+
+      const { error } = await supabase.from('payments').insert([{ treatment_id, amount_paid, payment_method, visit_notes }]);
+      if (error) alert(error.message);
+      else {
+        alert('Payment Recorded!');
+        document.getElementById('payAmount').value = '';
+        document.getElementById('visitNotes').value = '';
+        performSearch();
+      }
+    }
+
+    // Init
+    performSearch();
+    refreshDropdowns();
+  </script>
+</body>
+</html>
