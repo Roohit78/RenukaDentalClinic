@@ -95,10 +95,11 @@
   </div>
 
   <script>
+
     // Config Supabase credentials
-    const SUPABASE_URL = 'https://tdyxlujwbapjrwtpxmxj.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_CN7l41aNMaBth3nil-s99g_2jcKWVTY';
-    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const SUPABASE_URL = 'https://tdyxlujwbapjrwtpxmxj.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_CN7l41aNMaBth3nil-s99g_2jcKWVTY';
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     let searchTimeout = null;
 
