@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Clinic Ledger</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="app">
+  <div class="topbar">
+    <button id="menu" aria-label="Open menu">☰</button>
+    <strong id="brandTop">Clinic Ledger</strong>
+  </div>
+
+  <aside id="side">
+    <div class="brand" id="brand">Clinic Ledger</div>
+    <nav id="nav">
+      <a href="#/dashboard" data-r="dashboard">Dashboard</a>
+      <a href="#/search" data-r="search">Find patient</a>
+      <a href="#/register" data-r="register" class="cta">+ Register new patient</a>
+      <a href="#/unpaid" data-r="unpaid">Unpaid report</a>
+      <a href="#/collections" data-r="collections">Collections report</a>
+      <a href="#/backup" data-r="backup">Backup data</a>
+    </nav>
+    <button class="btn ghost" id="logout">Log out</button>
+  </aside>
+
+  <main id="view"><p class="muted pad">Loading…</p></main>
+  <div id="toast" aria-live="polite"></div>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>
